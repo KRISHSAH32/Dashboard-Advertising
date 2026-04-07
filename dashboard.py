@@ -68,8 +68,107 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
     margin-bottom: 12px;
     border-left: 4px solid #f59e0b;
 }
+
+/* Hero + KPI strip: readable numbers, no ellipsis truncation */
+.hero-subtitle {
+    text-align: center;
+    color: #cbd5e1;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    max-width: 920px;
+    margin: 0.5rem auto 1rem auto;
+    padding: 0 0.5rem;
+}
+.pipeline-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.75rem;
+}
+.pipeline-badge {
+    display: inline-block;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 500;
+}
+.kpi-strip {
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 1rem 1rem 1.1rem 1rem;
+    margin-bottom: 1rem;
+}
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem 1rem;
+}
+@media (min-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(6, 1fr); }
+}
+.kpi-card {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    border: 1px solid #475569;
+    border-radius: 12px;
+    padding: 12px 14px;
+    min-height: 108px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.kpi-card .kpi-label {
+    color: #94a3b8;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+    line-height: 1.2;
+}
+.kpi-card .kpi-main {
+    color: #f8fafc;
+    font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.25;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+.kpi-card .kpi-sub {
+    color: #94a3b8;
+    font-size: 0.72rem;
+    margin-top: 6px;
+    line-height: 1.35;
+    word-break: break-word;
+}
 </style>
 """, unsafe_allow_html=True)
+
+
+def _currency_short_long(amount: float) -> tuple[str, str]:
+    """Compact headline + full precision for money."""
+    full = f"${amount:,.0f}"
+    a = abs(amount)
+    if a >= 1_000_000_000:
+        return f"${amount / 1_000_000_000:.2f}B", full
+    if a >= 1_000_000:
+        return f"${amount / 1_000_000:.2f}M", full
+    if a >= 10_000:
+        return f"${amount / 1_000:.2f}K", full
+    return full, full
+
+
+def _currency_short_long_scalar(amount: float) -> tuple[str, str]:
+    """For Avg CLV / Avg CAC (typical 4–5 digits)."""
+    full = f"${amount:,.0f}"
+    a = abs(amount)
+    if a >= 1_000:
+        return f"${amount / 1_000:.2f}K", full
+    return full, full
 
 # ── Data Loading ─────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -171,9 +270,19 @@ st.markdown(
     "📈 Advertising Budget Allocation & Performance Dashboard</h1>",
     unsafe_allow_html=True,
 )
+_n_raw = len(raw_df) if raw_df is not None else len(df)
 st.markdown(
-    "<p style='text-align:center; color:#94a3b8; margin-top:0;'>"
-    "End-to-end analytics pipeline &mdash; PySpark processed &bull; Streamlit visualized &bull; 246K+ records</p>",
+    f"""
+<div class="hero-subtitle">
+  <strong style="color:#f1f5f9;">End-to-end analytics pipeline</strong><br/>
+  <span style="color:#64748b;">PySpark processing &nbsp;·&nbsp; Streamlit visualization &nbsp;·&nbsp; {_n_raw:,} source rows (246K+)</span>
+  <div class="pipeline-badges">
+    <span class="pipeline-badge">PySpark ETL</span>
+    <span class="pipeline-badge">Processed CSV</span>
+    <span class="pipeline-badge">Interactive charts</span>
+  </div>
+</div>
+""",
     unsafe_allow_html=True,
 )
 
@@ -181,14 +290,56 @@ if filt.empty:
     st.warning("No data matches current filters. Adjust the sidebar.")
     st.stop()
 
-# ── KPI Row ──────────────────────────────────────────────────────────────────
-k1, k2, k3, k4, k5, k6 = st.columns(6)
-k1.metric("Total Revenue", f"${filt['Total_Revenue'].sum():,.0f}")
-k2.metric("Avg ROAS", f"{filt['ROAS'].mean():.2f}x")
-k3.metric("Avg CLV", f"${filt['CLV'].mean():,.0f}")
-k4.metric("Conversion Rate", f"{filt['Conversion_Rate'].mean()*100:.1f}%")
-k5.metric("Avg CAC", f"${filt['CAC'].mean():,.0f}")
-k6.metric("Customers", f"{len(filt):,}")
+# ── KPI strip (compact headline + full value — avoids st.metric ellipsis) ────
+_total_rev = float(filt["Total_Revenue"].sum())
+_rev_short, _rev_full = _currency_short_long(_total_rev)
+_roas_mean = float(filt["ROAS"].mean())
+_clv_mean = float(filt["CLV"].mean())
+_clv_short, _clv_full = _currency_short_long_scalar(_clv_mean)
+_conv_pct = float(filt["Conversion_Rate"].mean() * 100.0)
+_cac_mean = float(filt["CAC"].mean())
+_cac_short, _cac_full = _currency_short_long_scalar(_cac_mean)
+_n_filt = int(len(filt))
+
+st.markdown(
+    f"""
+<div class="kpi-strip">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total revenue</div>
+      <div class="kpi-main">{_rev_short}</div>
+      <div class="kpi-sub">Exact: {_rev_full}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg ROAS</div>
+      <div class="kpi-main">{_roas_mean:.2f}x</div>
+      <div class="kpi-sub">Return on ad spend (filtered cohort)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg CLV</div>
+      <div class="kpi-main">{_clv_short}</div>
+      <div class="kpi-sub">Exact: {_clv_full}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Conversion rate</div>
+      <div class="kpi-main">{_conv_pct:.1f}%</div>
+      <div class="kpi-sub">Mean conversion (0–100%)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg CAC</div>
+      <div class="kpi-main">{_cac_short}</div>
+      <div class="kpi-sub">Exact: {_cac_full}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Customers</div>
+      <div class="kpi-main">{_n_filt:,}</div>
+      <div class="kpi-sub">Rows in current filter (comma-separated)</div>
+    </div>
+  </div>
+</div>
+""",
+    unsafe_allow_html=True,
+)
 
 st.markdown("")
 
