@@ -150,24 +150,24 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
 
 
 def _currency_short_long(amount: float) -> tuple[str, str]:
-    """Compact headline + full precision for money."""
-    full = f"${amount:,.0f}"
+    """Compact headline + full precision for money (Indian Rupees)."""
+    full = f"Rs {amount:,.0f}"
     a = abs(amount)
     if a >= 1_000_000_000:
-        return f"${amount / 1_000_000_000:.2f}B", full
+        return f"Rs {amount / 1_000_000_000:.2f}B", full
     if a >= 1_000_000:
-        return f"${amount / 1_000_000:.2f}M", full
+        return f"Rs {amount / 1_000_000:.2f}M", full
     if a >= 10_000:
-        return f"${amount / 1_000:.2f}K", full
+        return f"Rs {amount / 1_000:.2f}K", full
     return full, full
 
 
 def _currency_short_long_scalar(amount: float) -> tuple[str, str]:
     """For Avg CLV / Avg CAC (typical 4–5 digits)."""
-    full = f"${amount:,.0f}"
+    full = f"Rs {amount:,.0f}"
     a = abs(amount)
     if a >= 1_000:
-        return f"${amount / 1_000:.2f}K", full
+        return f"Rs {amount / 1_000:.2f}K", full
     return full, full
 
 # ── Data Loading ─────────────────────────────────────────────────────────────
@@ -245,7 +245,7 @@ with st.sidebar:
         step=0.1,
     )
     clv_range = st.slider(
-        "CLV Range ($)",
+        "CLV Range (Rs)",
         float(df["CLV"].min()),
         float(df["CLV"].max()),
         (float(df["CLV"].min()), float(df["CLV"].max())),
@@ -444,16 +444,16 @@ with tabs[1]:
                      color="Avg_ROAS", color_continuous_scale="Viridis",
                      text_auto=",.0f", title="Total Revenue by Region")
         styled_layout(fig, 380)
-        fig.update_layout(coloraxis_colorbar_title="ROAS")
+        fig.update_layout(coloraxis_colorbar_title="ROAS", xaxis_title="Total Revenue (Rs)")
         st.plotly_chart(fig, use_container_width=True)
 
     with r2:
         fig = go.Figure()
         fig.add_trace(go.Bar(x=reg["Region"], y=reg["Avg_CLV"], name="Avg CLV",
-                             marker_color="#38bdf8", text=[f"${v:,.0f}" for v in reg["Avg_CLV"]],
+                             marker_color="#38bdf8", text=[f"Rs {v:,.0f}" for v in reg["Avg_CLV"]],
                              textposition="outside"))
         fig.add_trace(go.Bar(x=reg["Region"], y=reg["Avg_CAC"], name="Avg CAC",
-                             marker_color="#f59e0b", text=[f"${v:,.0f}" for v in reg["Avg_CAC"]],
+                             marker_color="#f59e0b", text=[f"Rs {v:,.0f}" for v in reg["Avg_CAC"]],
                              textposition="outside"))
         fig.update_layout(title="CLV vs CAC by Region", barmode="group")
         styled_layout(fig, 380)
@@ -503,7 +503,7 @@ with tabs[2]:
         fig = px.pie(bdg, values="Total_Revenue", names="Ad_Budget_Allocation",
                      hole=0.5, color_discrete_sequence=COLOR_BUDGET,
                      title="Revenue Share by Budget Tier")
-        fig.update_traces(textinfo="percent+label+value", texttemplate="%{label}<br>%{percent}<br>$%{value:,.0f}")
+        fig.update_traces(textinfo="percent+label+value", texttemplate="%{label}<br>%{percent}<br>Rs %{value:,.0f}")
         styled_layout(fig, 400)
         fig.update_layout(showlegend=False)
         st.plotly_chart(fig, use_container_width=True)
@@ -565,7 +565,7 @@ with tabs[3]:
         fig = make_subplots(specs=[[{"secondary_y": True}]])
         fig.add_trace(go.Bar(x=loy["Loyalty_Status"], y=loy["Total_Revenue"],
                              name="Total Revenue", marker_color="#38bdf8",
-                             text=[f"${v:,.0f}" for v in loy["Total_Revenue"]],
+                             text=[f"Rs {v:,.0f}" for v in loy["Total_Revenue"]],
                              textposition="outside"), secondary_y=False)
         fig.add_trace(go.Scatter(x=loy["Loyalty_Status"], y=loy["Avg_ROAS"],
                                  name="Avg ROAS", mode="lines+markers+text",
@@ -573,7 +573,7 @@ with tabs[3]:
                                  text=[f"{v:.2f}" for v in loy["Avg_ROAS"]],
                                  textposition="top center"), secondary_y=True)
         fig.update_layout(title="Revenue & ROAS by Loyalty Status")
-        fig.update_yaxes(title_text="Total Revenue ($)", secondary_y=False)
+        fig.update_yaxes(title_text="Total Revenue (Rs)", secondary_y=False)
         fig.update_yaxes(title_text="Avg ROAS", secondary_y=True)
         styled_layout(fig, 420)
         fig.update_layout(legend=dict(orientation="h", y=1.12))
@@ -627,7 +627,7 @@ with tabs[3]:
                      color="Avg_AOV", color_continuous_scale="Plasma",
                      text_auto=".2f", title="ROAS by Payment Method")
         styled_layout(fig, 380)
-        fig.update_layout(coloraxis_colorbar_title="AOV ($)")
+        fig.update_layout(coloraxis_colorbar_title="AOV (Rs)")
         st.plotly_chart(fig, use_container_width=True)
 
     s5, s6 = st.columns(2)
@@ -680,20 +680,26 @@ with tabs[4]:
     e1, e2 = st.columns(2)
     with e1:
         sample1 = filt.sample(n=min(5000, len(filt)), random_state=42)
-        fig = px.scatter(sample1, x="Engagement_Score", y="Churn_Probability",
-                         color="Loyalty_Status", opacity=0.4, size="CLV",
-                         size_max=12, color_discrete_sequence=px.colors.qualitative.Bold,
-                         title="Churn Probability vs Engagement (sized by CLV)")
+        fig = px.scatter(
+            sample1, x="Engagement_Score", y="Churn_Probability",
+            color="Loyalty_Status", opacity=0.4, size="CLV",
+            size_max=12, color_discrete_sequence=px.colors.qualitative.Bold,
+            title="Churn Probability vs Engagement (sized by CLV)",
+            labels={"CLV": "CLV (Rs)"},
+        )
         styled_layout(fig, 450)
         fig.update_layout(legend=dict(orientation="h", y=-0.12))
         st.plotly_chart(fig, use_container_width=True)
 
     with e2:
         sample2 = filt.sample(n=min(5000, len(filt)), random_state=7)
-        fig = px.scatter(sample2, x="CLV", y="Total_Revenue",
-                         color="Churn_Risk", opacity=0.4,
-                         color_discrete_map={"High": "#ef4444", "Medium": "#f59e0b", "Low": "#10b981"},
-                         title="CLV vs Revenue (colored by Churn Risk)")
+        fig = px.scatter(
+            sample2, x="CLV", y="Total_Revenue",
+            color="Churn_Risk", opacity=0.4,
+            color_discrete_map={"High": "#ef4444", "Medium": "#f59e0b", "Low": "#10b981"},
+            title="CLV vs Revenue (colored by Churn Risk)",
+            labels={"CLV": "CLV (Rs)", "Total_Revenue": "Total Revenue (Rs)"},
+        )
         styled_layout(fig, 450)
         fig.update_layout(legend=dict(orientation="h", y=-0.12))
         st.plotly_chart(fig, use_container_width=True)
@@ -714,7 +720,7 @@ with tabs[4]:
             fig = make_subplots(specs=[[{"secondary_y": True}]])
             fig.add_trace(go.Bar(x=eng["Engagement_Tier"], y=eng["Total_Revenue"],
                                  name="Total Revenue", marker_color="#38bdf8",
-                                 text=[f"${v:,.0f}" for v in eng["Total_Revenue"]],
+                                 text=[f"Rs {v:,.0f}" for v in eng["Total_Revenue"]],
                                  textposition="outside"), secondary_y=False)
             fig.add_trace(go.Scatter(x=eng["Engagement_Tier"], y=eng["Avg_Churn"],
                                      name="Avg Churn Prob", mode="lines+markers+text",
@@ -722,7 +728,7 @@ with tabs[4]:
                                      text=[f"{v:.2f}" for v in eng["Avg_Churn"]],
                                      textposition="top center"), secondary_y=True)
             fig.update_layout(title="Revenue & Churn by Engagement Tier")
-            fig.update_yaxes(title_text="Revenue ($)", secondary_y=False)
+            fig.update_yaxes(title_text="Revenue (Rs)", secondary_y=False)
             fig.update_yaxes(title_text="Avg Churn Prob", secondary_y=True)
             styled_layout(fig, 420)
             fig.update_layout(legend=dict(orientation="h", y=1.12))
@@ -758,7 +764,7 @@ with tabs[4]:
                 at_risk[["Region", "Shopping_Category", "Loyalty_Status",
                          "CLV", "Total_Revenue", "ROAS", "Churn_Probability",
                          "Engagement_Score"]].style.format({
-                    "CLV": "${:,.0f}", "Total_Revenue": "${:,.0f}",
+                    "CLV": "Rs {:,.0f}", "Total_Revenue": "Rs {:,.0f}",
                     "ROAS": "{:.2f}", "Churn_Probability": "{:.2f}",
                     "Engagement_Score": "{:.1f}",
                 }),
@@ -767,7 +773,7 @@ with tabs[4]:
             total_at_risk = at_risk["Total_Revenue"].sum()
             st.markdown(f'<div class="insight-box"><strong>Alert:</strong> '
                         f'These top 20 at-risk VIP/Loyal customers represent '
-                        f'<strong>${total_at_risk:,.0f}</strong> in revenue.</div>',
+                        f'<strong>Rs {total_at_risk:,.0f}</strong> in revenue.</div>',
                         unsafe_allow_html=True)
         else:
             st.info("No VIP/Loyal customers with churn probability >= 0.7 in current filter.")
@@ -797,7 +803,7 @@ with tabs[5]:
             unsafe_allow_html=True)
         st.markdown(
             f'<div class="insight-box"><strong>Top Revenue Tier:</strong> {best_budget} '
-            f'(${filt[filt["Ad_Budget_Allocation"]==best_budget]["Total_Revenue"].sum():,.0f})</div>',
+            f'(Rs {filt[filt["Ad_Budget_Allocation"]==best_budget]["Total_Revenue"].sum():,.0f})</div>',
             unsafe_allow_html=True)
 
     with i2:
@@ -849,7 +855,7 @@ with tabs[5]:
         "Expected Impact": [
             "Eliminate negative-profit Medium/Low spending",
             "10-20% lift in campaign ROI",
-            "Higher conversion per dollar spent",
+            "Higher conversion per rupee spent",
             "Prevent millions in CLV erosion",
             "Improve overall portfolio efficiency",
         ],
